@@ -25,6 +25,7 @@ function App() {
   const [selectedNode, setSelectedNode] = useState(null);
   const [decisions, setDecisions] = useState({ decisions: [], summary: {} });
   const [ragStatus, setRagStatus] = useState({ status: "empty", chunk_count: 0 });
+  const [usage, setUsage] = useState({ summary: {} });
   const [answer, setAnswer] = useState(null);
   const [report, setReport] = useState("");
   const [log, setLog] = useState("等待操作");
@@ -33,10 +34,16 @@ function App() {
   const [graphView, setGraphView] = useState("network");
 
   async function refresh() {
-    const [bookList, decisionData, rag] = await Promise.all([api.textbooks(), api.decisions(), api.ragStatus()]);
+    const [bookList, decisionData, rag, usageData] = await Promise.all([
+      api.textbooks(),
+      api.decisions(),
+      api.ragStatus(),
+      api.usage(),
+    ]);
     setBooks(bookList);
     setDecisions(decisionData);
     setRagStatus(rag);
+    setUsage(usageData);
     if (!selectedBookId && bookList[0]) setSelectedBookId(bookList[0].textbook_id);
   }
 
@@ -56,6 +63,7 @@ function App() {
     try {
       const result = await action();
       setLog(`${label} 完成`);
+      await refresh();
       return result;
     } catch (error) {
       setLog(`${label} 失败：${error.message}`);
@@ -74,13 +82,12 @@ function App() {
           <BookOpen size={22} />
           <div>
             <strong>教材知识整合智能体</strong>
-            <span>医学多教材去重与 RAG</span>
+            <span>多教材去重、图谱、RAG 与教师复核</span>
           </div>
         </div>
         <Uploader
           onUpload={(files) => run("上传教材", async () => {
             await api.upload(files);
-            await refresh();
           })}
         />
         <div className="toolbar">
@@ -88,7 +95,6 @@ function App() {
           <button
             onClick={() => selectedBookId && run("解析教材", async () => {
               const book = await api.parse(selectedBookId);
-              await refresh();
               setChapters(book.chapters || []);
             })}
             disabled={!selectedBookId || busy}
@@ -113,7 +119,11 @@ function App() {
         <div className="workspace-head">
           <div>
             <h1>{selectedBook?.title || "选择教材"}</h1>
-            <p>{selectedBook ? `${selectedBook.format?.toUpperCase()} · ${formatSize(selectedBook.size)} · ${selectedBook.status}` : "上传或选择一本教材开始"}</p>
+            <p>
+              {selectedBook
+                ? `${selectedBook.format?.toUpperCase()} | ${formatSize(selectedBook.size)} | ${selectedBook.status}`
+                : "上传或选择一本教材开始"}
+            </p>
           </div>
           <div className="segmented">
             <button className={graphView === "network" ? "active" : ""} onClick={() => setGraphView("network")}>网络</button>
@@ -128,23 +138,17 @@ function App() {
         {graphView === "matrix" ? (
           <MatrixGraph graph={graph} query={graphQuery} />
         ) : (
-          <GraphCanvas
-            graph={graph}
-            query={graphQuery}
-            mode={graphView}
-            onSelect={setSelectedNode}
-          />
+          <GraphCanvas graph={graph} query={graphQuery} mode={graphView} onSelect={setSelectedNode} />
         )}
         <NodeDrawer node={selectedNode} onClose={() => setSelectedNode(null)} />
       </section>
 
       <aside className="panel">
-        <StatusLine log={log} busy={busy} ragStatus={ragStatus} />
+        <StatusLine log={log} busy={busy} ragStatus={ragStatus} usage={usage} />
         <IntegrationPanel
           decisions={decisions}
           onRun={() => run("跨教材整合", async () => {
             setDecisions(await api.integrate());
-            await refresh();
           })}
         />
         <RagPanel
@@ -200,14 +204,10 @@ async function buildGraphWithProgress(textbookId, setLog) {
     const current = status.current || 0;
     const message = status.message || status.status;
     setLog(`构建图谱 ${current}/${total}：${message}`);
-    if (status.status === "done") {
-      return api.graph(textbookId);
-    }
-    if (status.status === "failed") {
-      throw new Error(status.error || status.message || "图谱构建失败");
-    }
+    if (status.status === "done") return api.graph(textbookId);
+    if (status.status === "failed") throw new Error(status.error || status.message || "图谱构建失败");
   }
-  throw new Error("图谱构建超时，请检查后端日志或模型响应速度");
+  throw new Error("图谱构建仍在运行，请稍后刷新状态");
 }
 
 function sleep(ms) {
@@ -228,7 +228,7 @@ function BookList({ books, selectedBookId, onSelect }) {
             <span className="source-dot" style={{ background: palette[index % palette.length] }} />
             <span>
               <strong>{book.title}</strong>
-              <small>{book.status} · {formatSize(book.size)}</small>
+              <small>{book.status} | {formatSize(book.size)}</small>
             </span>
           </button>
         ))}
@@ -241,10 +241,10 @@ function ChapterList({ chapters }) {
   return (
     <div className="list-section chapters">
       <h2>章节结构</h2>
-      {chapters.slice(0, 30).map((chapter) => (
+      {chapters.slice(0, 40).map((chapter) => (
         <div className="chapter-row" key={chapter.chapter_id}>
           <strong>{chapter.title}</strong>
-          <small>第 {chapter.page_start}-{chapter.page_end} 页 · {chapter.char_count} 字</small>
+          <small>第 {chapter.page_start}-{chapter.page_end} 页 | {chapter.char_count} 字</small>
         </div>
       ))}
       {!chapters.length && <p className="empty">解析后显示章节。</p>}
@@ -273,7 +273,7 @@ function GraphCanvas({ graph, query, mode, onSelect }) {
         const matched = lower && node.name.toLowerCase().includes(lower);
         return (
           <g key={node.id} transform={`translate(${node.x} ${node.y})`} className={matched ? "matched" : ""} onClick={() => onSelect(node)}>
-            <circle r={18 + Math.min(22, node.frequency * 4)} fill={node.color} />
+            <circle r={18 + Math.min(22, (node.frequency || 1) * 4)} fill={node.color} />
             <text y={5}>{node.name.slice(0, 12)}</text>
           </g>
         );
@@ -318,7 +318,7 @@ function NodeDrawer({ node, onClose }) {
   if (!node) return null;
   return (
     <div className="node-drawer">
-      <button className="close" onClick={onClose}>×</button>
+      <button className="close" onClick={onClose}>x</button>
       <h2>{node.name}</h2>
       <p>{node.definition}</p>
       <dl>
@@ -326,7 +326,7 @@ function NodeDrawer({ node, onClose }) {
         <dt>章节</dt><dd>{node.chapter}</dd>
         <dt>页码</dt><dd>{node.page}</dd>
         <dt>来源</dt><dd>{node.source_textbook}</dd>
-        <dt>原文出处</dt><dd>{node.evidence || "由章节上下文抽取"}</dd>
+        <dt>证据</dt><dd>{node.evidence || "由章节上下文抽取"}</dd>
       </dl>
     </div>
   );
@@ -346,7 +346,7 @@ function IntegrationPanel({ decisions, onRun }) {
       <div className="decision-list">
         {items.slice(0, 8).map((item) => (
           <article key={item.decision_id}>
-            <strong>{item.action} · {item.title}</strong>
+            <strong>{item.action} | {item.title}</strong>
             <p>{item.reason}</p>
           </article>
         ))}
@@ -367,9 +367,9 @@ function RagPanel({ answer, onIndex, onAsk }) {
       {answer && (
         <div className="answer">
           <p>{answer.answer}</p>
-          {answer.citations.map((item) => (
+          {(answer.citations || []).map((item) => (
             <details key={item.chunk_id}>
-              <summary>{item.textbook_title} · {item.chapter_title} · 第 {item.page} 页 · {item.score}</summary>
+              <summary>{item.textbook_title} | {item.chapter_title} | 第 {item.page} 页 | {item.score}</summary>
               <p>{item.text}</p>
             </details>
           ))}
@@ -401,12 +401,14 @@ function ReportPanel({ report, onGenerate, onLoad }) {
   );
 }
 
-function StatusLine({ log, busy, ragStatus }) {
+function StatusLine({ log, busy, ragStatus, usage }) {
+  const summary = usage?.summary || {};
   return (
     <div className="status-line">
       <span className={busy ? "spinner" : "status-dot"} />
       <strong>{log}</strong>
-      <small>RAG：{ragStatus.status} · {ragStatus.chunk_count} chunks</small>
+      <small>RAG：{ragStatus.status} | {ragStatus.chunk_count} chunks</small>
+      <small>LLM：{summary.total_calls || 0} calls | {summary.prompt_tokens || 0}/{summary.completion_tokens || 0} tokens</small>
     </div>
   );
 }

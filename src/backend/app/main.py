@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -64,7 +65,13 @@ def ai_config() -> dict[str, Any]:
         "embedding_api_key": mask_secret(settings.embedding_api_key),
         "max_parse_pages": settings.max_parse_pages,
         "max_graph_chapters": settings.max_graph_chapters,
+        "usage": store.data.get("usage", {"calls": [], "summary": {}}),
     }
+
+
+@app.get("/api/usage")
+def usage() -> dict[str, Any]:
+    return store.data.get("usage", {"calls": [], "summary": {}})
 
 
 @app.get("/api/textbooks")
@@ -122,14 +129,17 @@ async def graph_build(textbook_id: str, background_tasks: BackgroundTasks, chapt
             raise ValueError("Textbook not found")
         if not book.get("chapters"):
             raise ValueError("Textbook must be parsed before graph building")
+
         current = get_graph_job(textbook_id)
-        if current.get("status") == "running":
+        if current.get("status") == "running" and not is_stale_graph_job(current):
             return current
+
+        total = chapter_limit or settings.max_graph_chapters
         job = set_graph_job(
             textbook_id,
             status="queued",
             current=0,
-            total=chapter_limit or settings.max_graph_chapters,
+            total=total,
             message="图谱构建任务已进入后台队列",
             error="",
             warnings=[],
@@ -143,6 +153,17 @@ async def graph_build(textbook_id: str, background_tasks: BackgroundTasks, chapt
 @app.get("/api/graphs/{textbook_id}/status")
 def graph_status(textbook_id: str) -> dict[str, Any]:
     return get_graph_job(textbook_id)
+
+
+def is_stale_graph_job(job: dict[str, Any]) -> bool:
+    updated_at = job.get("updated_at")
+    if not updated_at:
+        return True
+    try:
+        updated = datetime.fromisoformat(updated_at)
+    except ValueError:
+        return True
+    return datetime.now() - updated > timedelta(minutes=5)
 
 
 @app.get("/api/graphs/{textbook_id}")

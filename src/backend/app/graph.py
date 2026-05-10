@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from datetime import datetime
 from typing import Any
@@ -47,7 +47,7 @@ def get_graph_job(textbook_id: str) -> dict[str, Any]:
             "status": "idle",
             "current": 0,
             "total": 0,
-            "message": "idle",
+            "message": "未开始",
             "error": "",
             "warnings": [],
         },
@@ -63,7 +63,7 @@ def set_graph_job(textbook_id: str, **updates: Any) -> dict[str, Any]:
             "status": "idle",
             "current": 0,
             "total": 0,
-            "message": "idle",
+            "message": "未开始",
             "error": "",
             "warnings": [],
         },
@@ -78,7 +78,7 @@ async def build_graph_task(textbook_id: str, chapter_limit: int | None = None) -
     try:
         await build_graph(textbook_id, chapter_limit)
     except Exception as exc:
-        set_graph_job(textbook_id, status="failed", error=str(exc), message=f"Graph build failed: {exc}")
+        set_graph_job(textbook_id, status="failed", error=str(exc), message=f"构建失败：{exc}")
 
 
 async def build_graph(textbook_id: str, chapter_limit: int | None = None) -> dict[str, Any]:
@@ -98,7 +98,7 @@ async def build_graph(textbook_id: str, chapter_limit: int | None = None) -> dic
         status="running",
         current=0,
         total=len(chapters),
-        message=f"Using fast model {settings.fast_llm_model}",
+        message=f"使用快模型 {settings.fast_llm_model}",
         error="",
         warnings=[],
     )
@@ -108,7 +108,7 @@ async def build_graph(textbook_id: str, chapter_limit: int | None = None) -> dic
             textbook_id,
             current=index - 1,
             total=len(chapters),
-            message=f"Processing chapter {index}/{len(chapters)}: {chapter['title']}",
+            message=f"正在处理第 {index}/{len(chapters)} 章：{chapter['title']}",
         )
         content = chapter["content"][:4500]
         try:
@@ -122,12 +122,12 @@ async def build_graph(textbook_id: str, chapter_limit: int | None = None) -> dic
                 ),
                 model=settings.fast_llm_model,
                 thinking=False,
-                max_tokens=1000000,
+                max_tokens=1800,
                 json_mode=True,
             )
             add_graph_items(textbook_id, book, chapter, data, nodes, edges, name_to_id)
         except Exception as exc:
-            warning = f"{chapter['title']} extraction failed: {exc}"
+            warning = f"{chapter['title']} 抽取失败：{exc}"
             warnings.append(warning)
             set_graph_job(textbook_id, warnings=warnings, message=warning)
 
@@ -141,7 +141,7 @@ async def build_graph(textbook_id: str, chapter_limit: int | None = None) -> dic
         status="done",
         current=len(chapters),
         total=len(chapters),
-        message=f"Done with {len(nodes)} nodes and {len(edges)} edges",
+        message=f"构建完成：{len(nodes)} 个节点，{len(edges)} 条关系",
         warnings=warnings,
     )
     store.save()
@@ -194,4 +194,3 @@ def add_graph_items(
                     "description": raw.get("description", ""),
                 }
             )
-

@@ -58,12 +58,18 @@ async def query(question: str, top_k: int = 5) -> dict[str, Any]:
         for score, chunk in sorted(scored, key=lambda item: item[0], reverse=True)[:top_k]
     ]
     context = "\n\n".join(
-        f"[{i + 1}] {item['textbook_title']} / {item['chapter_title']} / 第 {item['page']} 页\n{item['text']}"
+        f"[{i + 1}] {item['textbook_title']} / {item['chapter_title']} / page {item['page']}\n{item['text']}"
         for i, item in enumerate(citations)
     )
     answer = await llm.chat(
-        "你是严谨的医学教材 RAG 问答助手。只能根据给定上下文回答；每个关键结论必须引用来源编号。若上下文没有答案，回答“当前知识库中未找到相关信息”。",
-        f"问题：{question}\n\n上下文：\n{context}",
+        (
+            "You are a rigorous medical textbook RAG assistant. Answer only from the provided context. "
+            "Cite source numbers like [1]. If the context does not contain the answer, reply in Chinese: "
+            "当前知识库中未找到相关信息。"
+        ),
+        f"Question: {question}\n\nContext:\n{context}",
+        thinking=False,
+        max_tokens=1200,
     )
     return {"question": question, "answer": answer, "citations": citations}
 

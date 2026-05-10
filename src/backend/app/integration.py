@@ -9,6 +9,13 @@ from .rag import cosine
 from .store import store
 
 
+INTEGRATION_SYSTEM = """You are a medical textbook integration expert.
+Decide whether two knowledge nodes from different textbooks describe the same concept.
+Return JSON only: {"equivalent": true, "reason": "short Chinese reason", "confidence": 0.0}
+Be conservative: merge only when the medical concept and teaching level are the same.
+"""
+
+
 async def run_integration() -> dict[str, Any]:
     nodes = []
     for graph in store.data["graphs"].values():
@@ -16,7 +23,7 @@ async def run_integration() -> dict[str, Any]:
     if len(nodes) < 2:
         raise ValueError("Build at least two knowledge graphs before integration")
 
-    texts = [f"{node['name']}：{node.get('definition', '')}" for node in nodes]
+    texts = [f"{node['name']}: {node.get('definition', '')}" for node in nodes]
     vectors: list[list[float]] = []
     for start in range(0, len(texts), 64):
         vectors.extend(await llm.embed(texts[start : start + 64]))
@@ -30,11 +37,15 @@ async def run_integration() -> dict[str, Any]:
         if similarity < settings.merge_similarity_threshold:
             continue
         verdict = await llm.chat_json(
-            "你是教材知识点去重专家。判断两个知识点是否表达同一概念。只输出 JSON。",
-            f"""输出格式：{{"equivalent": true, "reason": "理由", "confidence": 0.0}}
-知识点A：{left['name']} - {left.get('definition', '')}
-知识点B：{right['name']} - {right.get('definition', '')}
-相似度：{similarity:.3f}""",
+            INTEGRATION_SYSTEM,
+            (
+                f"Node A: {left['name']} - {left.get('definition', '')}\n"
+                f"Node B: {right['name']} - {right.get('definition', '')}\n"
+                f"Embedding similarity: {similarity:.3f}"
+            ),
+            thinking=False,
+            max_tokens=500,
+            json_mode=True,
         )
         if verdict.get("equivalent"):
             did = f"merge_{len(decisions) + 1:04d}"
@@ -61,25 +72,42 @@ async def run_integration() -> dict[str, Any]:
                     "affected_nodes": [node["id"]],
                     "result_node": node["id"],
                     "title": node["name"],
-                    "reason": "未发现跨教材等价知识点，保留作为互补内容。",
+                    "reason": "未发现跨教材等价知识点，保留为互补内容。",
                     "confidence": 1.0,
                     "status": "accepted",
                 }
             )
 
     original_chars = sum(book.get("total_chars", 0) for book in store.data["textbooks"].values())
-    kept_chars = sum(len(decision["reason"]) + len(decision["title"]) * 20 for decision in decisions)
+    essence_chars = estimate_essence_chars(decisions, nodes)
     summary = {
         "node_count": len(nodes),
         "decision_count": len(decisions),
         "merge_count": sum(1 for item in decisions if item["action"] == "merge"),
+        "keep_count": sum(1 for item in decisions if item["action"] == "keep"),
+        "remove_count": sum(1 for item in decisions if item["action"] == "remove"),
         "original_chars": original_chars,
-        "integrated_chars": kept_chars,
-        "compression_ratio": round(kept_chars / original_chars, 4) if original_chars else 0,
+        "integrated_chars": essence_chars,
+        "compression_ratio": round(essence_chars / original_chars, 4) if original_chars else 0,
     }
     store.data["integration"] = {"decisions": decisions, "summary": summary}
     store.save()
     return store.data["integration"]
+
+
+def estimate_essence_chars(decisions: list[dict[str, Any]], nodes: list[dict[str, Any]]) -> int:
+    node_map = {node["id"]: node for node in nodes}
+    total = 0
+    for decision in decisions:
+        if decision["action"] == "remove":
+            continue
+        affected = [node_map[node_id] for node_id in decision.get("affected_nodes", []) if node_id in node_map]
+        if affected:
+            best = max(affected, key=lambda node: len(node.get("definition", "")))
+            total += len(best.get("name", "")) + len(best.get("definition", "")) + len(decision.get("reason", ""))
+        else:
+            total += len(decision.get("title", "")) + len(decision.get("reason", ""))
+    return total
 
 
 async def teacher_chat(message: str) -> dict[str, Any]:
@@ -89,11 +117,15 @@ async def teacher_chat(message: str) -> dict[str, Any]:
         for item in decisions[:50]
     )
     result = await llm.chat_json(
-        "你是教师协同整合助手。根据教师意见修改一条整合决策。只输出 JSON。",
-        f"""教师输入：{message}
-当前决策：
-{context}
-输出格式：{{"reply":"给教师的简短回复","decision_id":"要修改的ID或空","action":"merge|keep|remove|不变","reason":"新理由"}}""",
+        "You are a teacher-collaboration assistant. Modify one integration decision based on the teacher message. Return JSON only.",
+        (
+            f"Teacher message: {message}\n"
+            f"Current decisions:\n{context}\n"
+            'JSON: {"reply":"short Chinese reply","decision_id":"id or empty","action":"merge|keep|remove|unchanged","reason":"new reason"}'
+        ),
+        thinking=False,
+        max_tokens=700,
+        json_mode=True,
     )
     changed = None
     decision_id = result.get("decision_id")
