@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from .config import UPLOAD_DIR
+from .config import UPLOAD_DIR, mask_secret, settings
 from .graph import build_graph
 from .integration import run_integration, teacher_chat
 from .parser import file_id, parse_textbook, register_existing_textbooks
@@ -50,6 +50,18 @@ def startup() -> None:
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/api/config/ai")
+def ai_config() -> dict[str, Any]:
+    return {
+        "llm_base_url": settings.llm_base_url,
+        "llm_model": settings.llm_model,
+        "llm_api_key": mask_secret(settings.llm_api_key),
+        "embedding_base_url": settings.embedding_base_url,
+        "embedding_model": settings.embedding_model,
+        "embedding_api_key": mask_secret(settings.embedding_api_key),
+    }
 
 
 @app.get("/api/textbooks")

@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 
 
 BASE_DIR = Path(__file__).resolve().parents[3]
-load_dotenv(BASE_DIR / ".env")
+load_dotenv(BASE_DIR / ".env", override=True)
 
 DATA_DIR = BASE_DIR / "data"
 TEXTBOOK_DIR = DATA_DIR / "textbooks"
@@ -62,3 +62,11 @@ settings = Settings()
 
 for directory in (TEXTBOOK_DIR, UPLOAD_DIR, RUNTIME_DIR):
     directory.mkdir(parents=True, exist_ok=True)
+
+
+def mask_secret(value: str) -> str:
+    if not value:
+        return "missing"
+    if len(value) <= 8:
+        return "***"
+    return f"{value[:3]}...{value[-4:]}"
