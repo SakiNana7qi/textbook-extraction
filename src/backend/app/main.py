@@ -61,6 +61,8 @@ def ai_config() -> dict[str, Any]:
         "embedding_base_url": settings.embedding_base_url,
         "embedding_model": settings.embedding_model,
         "embedding_api_key": mask_secret(settings.embedding_api_key),
+        "max_parse_pages": settings.max_parse_pages,
+        "max_graph_chapters": settings.max_graph_chapters,
     }
 
 

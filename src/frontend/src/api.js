@@ -21,7 +21,10 @@ export const api = {
     Array.from(files).forEach((file) => form.append("files", file));
     return request("/api/textbooks/upload", { method: "POST", body: form });
   },
-  parse: (id, maxPages = 80) => request(`/api/textbooks/${id}/parse?max_pages=${maxPages}`, { method: "POST" }),
+  parse: (id, maxPages) => {
+    const suffix = maxPages ? `?max_pages=${maxPages}` : "";
+    return request(`/api/textbooks/${id}/parse${suffix}`, { method: "POST" });
+  },
   chapters: (id) => request(`/api/textbooks/${id}/chapters`),
   buildGraph: (id, chapterLimit = 8) => request(`/api/graphs/${id}/build?chapter_limit=${chapterLimit}`, { method: "POST" }),
   graph: (id) => request(`/api/graphs/${id}`),
