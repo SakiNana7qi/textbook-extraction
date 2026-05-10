@@ -1,0 +1,12 @@
+data/textbooks/*.pdf
+data/uploads/
+runtime/
+*.pdf
+*.pyc
+__pycache__/
+.venv/
+venv/
+node_modules/
+dist/
+.env
+.DS_Store

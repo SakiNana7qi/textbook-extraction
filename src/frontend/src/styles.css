@@ -1,0 +1,442 @@
+:root {
+  font-family: Inter, "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  color: #18202f;
+  background: #f4f6f8;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  border: 1px solid #cdd5df;
+  background: #ffffff;
+  color: #1d2738;
+  border-radius: 6px;
+  min-height: 34px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+input {
+  width: 100%;
+  min-height: 34px;
+  border: 1px solid #cdd5df;
+  border-radius: 6px;
+  padding: 0 10px;
+  background: #fff;
+}
+
+.app-shell {
+  height: 100vh;
+  display: grid;
+  grid-template-columns: 330px minmax(620px, 1fr) 420px;
+  overflow: hidden;
+}
+
+.sidebar,
+.panel {
+  background: #ffffff;
+  border-right: 1px solid #dbe2ea;
+  overflow: auto;
+  padding: 18px;
+}
+
+.panel {
+  border-right: 0;
+  border-left: 1px solid #dbe2ea;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.brand strong,
+.brand span {
+  display: block;
+}
+
+.brand span,
+small,
+.workspace-head p,
+.empty {
+  color: #687386;
+}
+
+.upload-zone {
+  height: 96px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px dashed #8ea0b5;
+  border-radius: 8px;
+  background: #f7fafc;
+  cursor: pointer;
+  text-align: center;
+  padding: 12px;
+}
+
+.upload-zone.dragging {
+  border-color: #2563eb;
+  background: #eaf1ff;
+}
+
+.upload-zone input {
+  display: none;
+}
+
+.toolbar,
+.graph-tools,
+.inline-form,
+.workspace-head,
+.panel-section header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.toolbar {
+  margin: 14px 0;
+}
+
+.list-section h2,
+.panel-section h2 {
+  font-size: 14px;
+  margin: 0;
+}
+
+.book-list,
+.decision-list {
+  display: grid;
+  gap: 8px;
+}
+
+.book-row {
+  width: 100%;
+  min-height: 54px;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 8px;
+}
+
+.book-row.selected {
+  border-color: #2563eb;
+  background: #eef4ff;
+}
+
+.book-row span:not(.source-dot),
+.chapter-row strong,
+.chapter-row small {
+  display: block;
+}
+
+.source-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+.chapters {
+  margin-top: 18px;
+}
+
+.chapter-row {
+  border-bottom: 1px solid #edf1f5;
+  padding: 9px 0;
+}
+
+.workspace {
+  position: relative;
+  padding: 18px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.workspace-head {
+  justify-content: space-between;
+}
+
+.workspace-head h1 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.workspace-head p {
+  margin: 4px 0 0;
+}
+
+.segmented {
+  display: flex;
+  border: 1px solid #cdd5df;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.segmented button {
+  border: 0;
+  border-radius: 0;
+}
+
+.segmented .active {
+  background: #18324f;
+  color: #fff;
+}
+
+.graph-tools {
+  width: min(460px, 100%);
+  margin: 14px 0;
+}
+
+.graph-canvas {
+  width: 100%;
+  height: calc(100vh - 128px);
+  background: #ffffff;
+  border: 1px solid #dbe2ea;
+  border-radius: 8px;
+}
+
+.edge {
+  stroke: #9aa8b8;
+  stroke-width: 1.4;
+}
+
+.edge-prerequisite {
+  stroke: #2563eb;
+}
+
+.edge-contains {
+  stroke: #0f766e;
+}
+
+.edge-applies_to {
+  stroke: #ca8a04;
+}
+
+.edge-label {
+  fill: #596579;
+  font-size: 11px;
+}
+
+.graph-canvas g {
+  cursor: pointer;
+}
+
+.graph-canvas circle {
+  stroke: #ffffff;
+  stroke-width: 3;
+  filter: drop-shadow(0 6px 10px rgba(20, 32, 45, 0.18));
+}
+
+.graph-canvas text {
+  fill: #ffffff;
+  font-size: 12px;
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+.graph-canvas .matched circle {
+  stroke: #111827;
+  stroke-width: 5;
+}
+
+.empty-graph {
+  fill: #687386 !important;
+  font-size: 18px !important;
+}
+
+.matrix-wrap {
+  height: calc(100vh - 128px);
+  overflow: auto;
+  background: #fff;
+  border: 1px solid #dbe2ea;
+  border-radius: 8px;
+  padding: 14px;
+}
+
+.matrix-cell {
+  fill: #eef2f6;
+}
+
+.matrix-cell.active {
+  fill: #2563eb;
+}
+
+.matrix-hit {
+  fill: #dc2626;
+  font-weight: 700;
+}
+
+.node-drawer {
+  position: absolute;
+  top: 94px;
+  right: 28px;
+  width: 320px;
+  max-height: calc(100vh - 120px);
+  overflow: auto;
+  background: #ffffff;
+  border: 1px solid #cdd5df;
+  border-radius: 8px;
+  box-shadow: 0 18px 40px rgba(23, 36, 54, 0.16);
+  padding: 18px;
+}
+
+.node-drawer h2 {
+  margin: 0 32px 8px 0;
+}
+
+.node-drawer dl {
+  display: grid;
+  grid-template-columns: 70px 1fr;
+  gap: 8px;
+}
+
+.node-drawer dt {
+  color: #687386;
+}
+
+.node-drawer dd {
+  margin: 0;
+}
+
+.close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 28px;
+  min-height: 28px;
+  padding: 0;
+}
+
+.status-line,
+.panel-section {
+  border-bottom: 1px solid #edf1f5;
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+}
+
+.status-line {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: 4px 8px;
+}
+
+.status-line small {
+  grid-column: 2;
+}
+
+.status-dot,
+.spinner {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #16a34a;
+  margin-top: 5px;
+}
+
+.spinner {
+  border: 2px solid #cdd5df;
+  border-top-color: #2563eb;
+  background: transparent;
+  animation: spin 0.8s linear infinite;
+}
+
+.panel-section header {
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.metrics span {
+  background: #f3f7fb;
+  border-radius: 6px;
+  padding: 8px;
+  font-weight: 700;
+}
+
+.metrics small {
+  display: block;
+  font-weight: 400;
+}
+
+.decision-list article,
+.answer details {
+  background: #f7fafc;
+  border: 1px solid #e4eaf0;
+  border-radius: 6px;
+  padding: 8px;
+}
+
+.decision-list p,
+.answer p {
+  margin: 6px 0 0;
+}
+
+.answer {
+  margin-top: 10px;
+  display: grid;
+  gap: 8px;
+}
+
+.report-panel pre {
+  max-height: 260px;
+  overflow: auto;
+  white-space: pre-wrap;
+  background: #f7fafc;
+  border: 1px solid #e4eaf0;
+  border-radius: 6px;
+  padding: 10px;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 1180px) {
+  .app-shell {
+    grid-template-columns: 280px 1fr;
+  }
+
+  .panel {
+    position: fixed;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: min(420px, 92vw);
+    box-shadow: -16px 0 36px rgba(23, 36, 54, 0.12);
+  }
+}
