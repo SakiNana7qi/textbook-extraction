@@ -18,6 +18,8 @@ Copy-Item .env.example .env
 
 `OPENAI_COMPATIBLE_BASE_URL` 需要兼容 `/chat/completions` 和 `/embeddings`。
 
+如果通过公网域名、内网穿透或部署平台访问 Vite 开发服务器，在 `.env` 中设置 `VITE_ALLOWED_HOSTS`，多个 host 用英文逗号分隔；临时演示也可设为 `*`。
+
 ## 本地启动
 
 ```powershell
