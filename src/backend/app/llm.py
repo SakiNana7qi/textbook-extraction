@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import json
 from typing import Any
@@ -12,8 +12,24 @@ class LLMClient:
     def __init__(self) -> None:
         self.timeout = httpx.Timeout(90.0)
 
-    async def chat_json(self, system: str, user: str) -> Any:
-        text = await self.chat(system, user, temperature=0.1)
+    async def chat_json(
+        self,
+        system: str,
+        user: str,
+        model: str | None = None,
+        thinking: bool | None = None,
+        max_tokens: int | None = None,
+        json_mode: bool = False,
+    ) -> Any:
+        text = await self.chat(
+            system,
+            user,
+            temperature=0.1,
+            model=model,
+            thinking=thinking,
+            max_tokens=max_tokens,
+            json_mode=json_mode,
+        )
         start = text.find("{")
         end = text.rfind("}")
         if start == -1 or end == -1:
@@ -23,16 +39,22 @@ class LLMClient:
             raise ValueError(f"LLM did not return JSON: {text[:500]}")
         return json.loads(text[start : end + 1])
 
-    async def chat(self, system: str, user: str, temperature: float = 0.2) -> str:
+    async def chat(self, system: str, user: str, temperature: float = 0.2, model: str | None = None, thinking: bool | None = None, max_tokens: int | None = None, json_mode: bool = False) -> str:
         settings.require_llm()
         payload = {
-            "model": settings.llm_model,
+            "model": model or settings.llm_model,
             "temperature": temperature,
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
         }
+        if thinking is not None:
+            payload["thinking"] = {"type": "enabled" if thinking else "disabled"}
+        if max_tokens is not None:
+            payload["max_tokens"] = max_tokens
+        if json_mode:
+            payload["response_format"] = {"type": "json_object"}
         async with httpx.AsyncClient(timeout=self.timeout) as client:
             response = await client.post(
                 settings.chat_url,
@@ -64,3 +86,6 @@ class LLMClient:
 
 
 llm = LLMClient()
+
+
+

@@ -27,6 +27,7 @@ export const api = {
   },
   chapters: (id) => request(`/api/textbooks/${id}/chapters`),
   buildGraph: (id, chapterLimit = 8) => request(`/api/graphs/${id}/build?chapter_limit=${chapterLimit}`, { method: "POST" }),
+  graphStatus: (id) => request(`/api/graphs/${id}/status`),
   graph: (id) => request(`/api/graphs/${id}`),
   graphs: () => request("/api/graphs"),
   integrate: () => request("/api/integration/run", { method: "POST" }),

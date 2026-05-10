@@ -96,7 +96,10 @@ function App() {
             <Play size={16} /> 解析
           </button>
           <button
-            onClick={() => selectedBookId && run("构建图谱", async () => setGraph(await api.buildGraph(selectedBookId)))}
+            onClick={() => selectedBookId && run("构建图谱", async () => {
+              const builtGraph = await buildGraphWithProgress(selectedBookId, setLog);
+              setGraph(builtGraph);
+            })}
             disabled={!selectedBookId || busy}
           >
             <Network size={16} /> 图谱
@@ -186,6 +189,29 @@ function Uploader({ onUpload }) {
       <input type="file" multiple onChange={(event) => event.target.files?.length && onUpload(event.target.files)} />
     </label>
   );
+}
+
+async function buildGraphWithProgress(textbookId, setLog) {
+  await api.buildGraph(textbookId);
+  for (let attempt = 0; attempt < 720; attempt += 1) {
+    await sleep(2000);
+    const status = await api.graphStatus(textbookId);
+    const total = status.total || 0;
+    const current = status.current || 0;
+    const message = status.message || status.status;
+    setLog(`构建图谱 ${current}/${total}：${message}`);
+    if (status.status === "done") {
+      return api.graph(textbookId);
+    }
+    if (status.status === "failed") {
+      throw new Error(status.error || status.message || "图谱构建失败");
+    }
+  }
+  throw new Error("图谱构建超时，请检查后端日志或模型响应速度");
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
 function BookList({ books, selectedBookId, onSelect }) {

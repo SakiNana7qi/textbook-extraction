@@ -3,13 +3,13 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import BackgroundTasks, FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from .config import UPLOAD_DIR, mask_secret, settings
-from .graph import build_graph
+from .graph import build_graph_task, get_graph_job, set_graph_job
 from .integration import run_integration, teacher_chat
 from .parser import file_id, parse_textbook, register_existing_textbooks
 from .rag import build_index, query
@@ -57,6 +57,7 @@ def ai_config() -> dict[str, Any]:
     return {
         "llm_base_url": settings.llm_base_url,
         "llm_model": settings.llm_model,
+        "fast_llm_model": settings.fast_llm_model,
         "llm_api_key": mask_secret(settings.llm_api_key),
         "embedding_base_url": settings.embedding_base_url,
         "embedding_model": settings.embedding_model,
@@ -114,11 +115,34 @@ def chapters(textbook_id: str) -> list[dict[str, Any]]:
 
 
 @app.post("/api/graphs/{textbook_id}/build")
-async def graph_build(textbook_id: str, chapter_limit: int | None = None) -> dict[str, Any]:
+async def graph_build(textbook_id: str, background_tasks: BackgroundTasks, chapter_limit: int | None = None) -> dict[str, Any]:
     try:
-        return await build_graph(textbook_id, chapter_limit)
+        book = store.data["textbooks"].get(textbook_id)
+        if not book:
+            raise ValueError("Textbook not found")
+        if not book.get("chapters"):
+            raise ValueError("Textbook must be parsed before graph building")
+        current = get_graph_job(textbook_id)
+        if current.get("status") == "running":
+            return current
+        job = set_graph_job(
+            textbook_id,
+            status="queued",
+            current=0,
+            total=chapter_limit or settings.max_graph_chapters,
+            message="图谱构建任务已进入后台队列",
+            error="",
+            warnings=[],
+        )
+        background_tasks.add_task(build_graph_task, textbook_id, chapter_limit)
+        return job
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/graphs/{textbook_id}/status")
+def graph_status(textbook_id: str) -> dict[str, Any]:
+    return get_graph_job(textbook_id)
 
 
 @app.get("/api/graphs/{textbook_id}")

@@ -19,6 +19,7 @@ class Settings:
     llm_api_key = os.getenv("LLM_API_KEY") or os.getenv("OPENAI_COMPATIBLE_API_KEY", "")
     llm_base_url = (os.getenv("LLM_BASE_URL") or os.getenv("OPENAI_COMPATIBLE_BASE_URL", "")).rstrip("/")
     llm_model = os.getenv("LLM_MODEL", "deepseek-chat")
+    fast_llm_model = os.getenv("FAST_LLM_MODEL") or llm_model
     embedding_api_key = os.getenv("EMBEDDING_API_KEY", "")
     embedding_base_url = os.getenv("EMBEDDING_BASE_URL", "").rstrip("/")
     embedding_model = os.getenv("EMBEDDING_MODEL", "Qwen/Qwen3-Embedding-8B")
