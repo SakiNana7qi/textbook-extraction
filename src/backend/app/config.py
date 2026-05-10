@@ -16,34 +16,45 @@ RUNTIME_DIR = BASE_DIR / "runtime"
 
 
 class Settings:
-    api_key = os.getenv("OPENAI_COMPATIBLE_API_KEY", "")
-    base_url = os.getenv("OPENAI_COMPATIBLE_BASE_URL", "").rstrip("/")
+    llm_api_key = os.getenv("LLM_API_KEY") or os.getenv("OPENAI_COMPATIBLE_API_KEY", "")
+    llm_base_url = (os.getenv("LLM_BASE_URL") or os.getenv("OPENAI_COMPATIBLE_BASE_URL", "")).rstrip("/")
     llm_model = os.getenv("LLM_MODEL", "deepseek-chat")
-    embedding_model = os.getenv("EMBEDDING_MODEL", "text-embedding-3-small")
+    embedding_api_key = os.getenv("EMBEDDING_API_KEY", "")
+    embedding_base_url = os.getenv("EMBEDDING_BASE_URL", "").rstrip("/")
+    embedding_model = os.getenv("EMBEDDING_MODEL", "Qwen/Qwen3-Embedding-8B")
     max_parse_pages = int(os.getenv("MAX_PARSE_PAGES", "80"))
     max_graph_chapters = int(os.getenv("MAX_GRAPH_CHAPTERS", "12"))
     merge_similarity_threshold = float(os.getenv("MERGE_SIMILARITY_THRESHOLD", "0.82"))
 
     @property
     def chat_url(self) -> str:
-        if not self.base_url:
+        if not self.llm_base_url:
             return ""
-        return f"{self.base_url}/chat/completions"
+        return f"{self.llm_base_url}/chat/completions"
 
     @property
     def embeddings_url(self) -> str:
-        if not self.base_url:
+        if not self.embedding_base_url:
             return ""
-        return f"{self.base_url}/embeddings"
+        return f"{self.embedding_base_url}/embeddings"
 
-    def require_ai(self) -> None:
+    def require_llm(self) -> None:
         missing = []
-        if not self.api_key:
-            missing.append("OPENAI_COMPATIBLE_API_KEY")
-        if not self.base_url:
-            missing.append("OPENAI_COMPATIBLE_BASE_URL")
+        if not self.llm_api_key:
+            missing.append("LLM_API_KEY")
+        if not self.llm_base_url:
+            missing.append("LLM_BASE_URL")
         if missing:
-            raise RuntimeError("Missing AI configuration: " + ", ".join(missing))
+            raise RuntimeError("Missing LLM configuration: " + ", ".join(missing))
+
+    def require_embedding(self) -> None:
+        missing = []
+        if not self.embedding_api_key:
+            missing.append("EMBEDDING_API_KEY")
+        if not self.embedding_base_url:
+            missing.append("EMBEDDING_BASE_URL")
+        if missing:
+            raise RuntimeError("Missing embedding configuration: " + ", ".join(missing))
 
 
 settings = Settings()

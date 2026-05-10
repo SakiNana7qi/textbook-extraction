@@ -16,7 +16,7 @@
 Copy-Item .env.example .env
 ```
 
-`OPENAI_COMPATIBLE_BASE_URL` 需要兼容 `/chat/completions` 和 `/embeddings`。
+LLM 和 embedding 可以使用不同服务。`LLM_BASE_URL` 需要兼容 `/chat/completions`，`EMBEDDING_BASE_URL` 需要兼容 `/embeddings`。旧的 `OPENAI_COMPATIBLE_API_KEY` / `OPENAI_COMPATIBLE_BASE_URL` 仍可作为 LLM 兼容兜底，但推荐使用 `.env.example` 中的拆分配置。
 
 如果通过公网域名、内网穿透或部署平台访问 Vite 开发服务器，在 `.env` 中设置 `VITE_ALLOWED_HOSTS`，多个 host 用英文逗号分隔；临时演示也可设为 `*`。
 
